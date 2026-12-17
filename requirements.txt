@@ -1,0 +1,8 @@
+# Aucune dépendance obligatoire : l'assistant n'utilise que la bibliothèque
+# standard de Python (tkinter, urllib, json...).
+
+# --- Optionnel : pour la voix (micro + synthèse vocale) --------------------
+# Installez avec :  pip install -r requirements-voice.txt
+SpeechRecognition>=3.10
+pyttsx3>=2.90
+pyaudio>=0.2.13
