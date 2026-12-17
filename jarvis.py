@@ -22,15 +22,16 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 HISTORY_PATH = os.path.join(DATA_DIR, "history.json")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_3_PREFIXES = ("gemini-3", "gemini-4")
 
 DEFAULT_CONFIG = {
     "api_key": "",
-    "model": "gemini-2.0-flash",
+    "model": "gemini-3.8-flash",
     "assistant_name": "J.A.R.V.I.S.",
     "user_name": "Monsieur",
     "voice_enabled": True,
     "stt_language": "fr-FR",
-    "temperature": 0.7,
+    "thinking_level": "medium",
     "max_output_tokens": 1024,
     "max_history_messages": 24,
     "system_prompt": (
@@ -70,7 +71,21 @@ def build_system_prompt(config):
     )
 
 
-def call_gemini(api_key, model, system_prompt, messages, temperature, max_tokens):
+def _gemini_request(api_key, model, payload):
+    request = urllib.request.Request(
+        GEMINI_URL.format(model=model),
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def call_gemini(api_key, model, system_prompt, messages, max_tokens, thinking_level=None):
     contents = [
         {
             "role": "user" if m["role"] == "user" else "model",
@@ -81,30 +96,22 @@ def call_gemini(api_key, model, system_prompt, messages, temperature, max_tokens
     payload = {
         "contents": contents,
         "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "generationConfig": {
-            "temperature": temperature,
-            "maxOutputTokens": max_tokens,
-        },
+        "generationConfig": {"maxOutputTokens": max_tokens},
     }
-    request = urllib.request.Request(
-        GEMINI_URL.format(model=model),
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        method="POST",
-    )
+    if thinking_level and model.startswith(GEMINI_3_PREFIXES):
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": thinking_level}
     try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            data = json.loads(response.read().decode("utf-8"))
+        data = _gemini_request(api_key, model, payload)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
         try:
             message = json.loads(detail)["error"]["message"]
         except (json.JSONDecodeError, KeyError):
             message = detail[:300]
-        raise RuntimeError(f"Erreur API Gemini ({exc.code}) : {message}") from exc
+        if exc.code == 400 and "thinking" in detail.lower() and payload["generationConfig"].pop("thinkingConfig", None):
+            data = _gemini_request(api_key, model, payload)
+        else:
+            raise RuntimeError(f"Erreur API Gemini ({exc.code}) : {message}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(
             f"Connexion impossible à l'API Gemini : {exc.reason}"
@@ -459,8 +466,8 @@ class JarvisApp(tk.Tk):
                     self.config_data["model"],
                     build_system_prompt(self.config_data),
                     context,
-                    float(self.config_data.get("temperature", 0.7)),
                     int(self.config_data.get("max_output_tokens", 1024)),
+                    self.config_data.get("thinking_level"),
                 )
                 self.response_queue.put(("reply", reply))
             except Exception as exc:
