@@ -7,6 +7,10 @@ optionnelle (micro + synthèse). Il fonctionne avec votre clé API Gemini et
 
 ## Caractéristiques
 
+- 🖥️ **Interface HUD style Iron Man** : réacteur « arc » animé qui pulse et
+  accélère pendant le traitement, bulles de conversation, réponses affichées
+  en machine à écrire, séquence de démarrage animée, horloge et statut en temps
+  réel, mise en forme des réponses (titres, gras, listes, blocs de code)
 - 💬 Chat avec Gemini API (modèle configurable, historique de conversation)
 - 🎙️ Dictée vocale (module optionnel SpeechRecognition)
 - 🔊 Réponses parlées (module optionnel pyttsx3, hors-ligne sous Windows)
